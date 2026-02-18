@@ -9,6 +9,8 @@ import {
   percentage,
   delta,
   deltaPercent,
+  ratio,
+  ratePerK,
 } from '@/lib/calculator'
 
 export async function POST(request: NextRequest): Promise<NextResponse<CalculatorResponse>> {
@@ -54,6 +56,13 @@ export async function POST(request: NextRequest): Promise<NextResponse<Calculato
       case 'delta_percent':
         result = deltaPercent(body.current!, body.previous!, decimals)
         break
+      case 'ratio':
+        result = ratio(body.numerator!, body.denominator!, decimals)
+        break
+      case 'rate_per_k':
+        result = ratePerK(body.numerator!, body.denominator!, decimals)
+        break
+
       default:
         return NextResponse.json({
           success: false,
@@ -94,6 +103,6 @@ export async function GET(): Promise<NextResponse> {
     status: 'ok',
     tool: 'opal-calculator',
     version: '1.0.0',
-    operations: ['sum', 'average', 'weighted_average', 'percentage', 'delta', 'delta_percent'],
+    operations: ['sum', 'average', 'weighted_average', 'percentage', 'delta', 'delta_percent', 'ratio', 'rate_per_k'],
   })
 }

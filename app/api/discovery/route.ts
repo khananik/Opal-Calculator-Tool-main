@@ -32,13 +32,13 @@ export async function GET(): Promise<NextResponse> {
           {
             name: 'numerator',
             type: 'number',
-            description: 'Numerator for percentage operation',
+            description: 'Numerator for for percentage, ratio, and rate_per_k operations',
             required: false
           },
           {
             name: 'denominator',
             type: 'number',
-            description: 'Denominator for percentage operation',
+            description: 'Denominator for percentage, ratio, and rate_per_k operations',
             required: false
           },
           {

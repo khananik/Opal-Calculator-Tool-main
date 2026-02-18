@@ -2,266 +2,276 @@
 
 A deterministic calculator tool for Opal AI that eliminates LLM calculation drift by moving arithmetic operations out of the language model and into code execution.
 
+---
+
 ## Status
 
-**Ready to Build** using the Opal Custom Provider (OCP) SDK
+**Production Ready – Deterministic TypeScript Implementation**
+
+---
 
 ## Problem Statement
 
-Opal's aggregator workflows suffer from **calculation drift** where the LLM produces 7-12% errors in arithmetic operations. This occurs because:
+Opal's aggregator workflows suffer from **calculation drift** where the LLM produces 7–12% errors in arithmetic operations.
 
-| Step | Status | Description |
-|------|--------|-------------|
-| Read source data | Works | LLM correctly extracts data from inputs |
-| Build trace arrays | Works | Copy operations function properly |
-| Compute final KPIs | **Fails** | 7-12% calculation errors |
-| Validation gates | **Fails** | LLM cannot reliably compare numbers |
+This occurs because:
 
-**Root Cause:** LLMs predict tokens, not execute logic. No amount of prompt engineering can make an LLM reliably do arithmetic - they pattern-match rather than compute.
+| Step               | Status  | Description                         |
+| ------------------ | ------- | ----------------------------------- |
+| Read source data   | Works   | LLM correctly extracts data         |
+| Build trace arrays | Works   | Copy operations function            |
+| Compute final KPIs | ❌ Fails | 7–12% arithmetic errors             |
+| Validation gates   | ❌ Fails | LLM cannot reliably compare numbers |
+
+### Root Cause
+
+LLMs predict tokens — they do **not execute logic**.
+
+No amount of prompt engineering makes arithmetic deterministic.
+
+---
 
 ## Solution
 
-A **deterministic calculator tool** that:
-- Receives numeric arrays and operation type from the LLM
-- Executes calculations in code (Python)
-- Returns verified results with full audit trail
-- Enables the LLM to do what it's good at (reading, extracting, formatting) while code does what it's good at (math)
+A **deterministic calculator service** that:
 
-### Workflow Comparison
+* Receives numeric arrays and operation type from the LLM
+* Executes calculations in code (Node.js / TypeScript)
+* Returns verified results with full equation trace
+* Separates reasoning (LLM) from computation (code)
 
-**Current (Failing):**
+---
+
+## Workflow Comparison
+
+### Current (Unreliable)
+
 ```
 Data Fetching -> Aggregator Agent -> LLM calculates [X] -> LLM validates [X] -> Output
 ```
 
-**Proposed (Deterministic):**
+### Deterministic (Correct)
+
 ```
 Data Fetching -> Aggregator Agent -> LLM extracts arrays -> Calculator Tool [✓] -> Output
 ```
 
-## Tool Specification
+---
 
-### Tool Definition
+# Tool Specification
+
+## Endpoint
+
+```
+POST /calculator
+```
+
+---
+
+## Tool Definition
 
 ```json
 {
   "name": "calculator",
-  "description": "Performs verified arithmetic operations on arrays of numbers. Returns deterministic results from code execution, not LLM prediction. Use this for all aggregations, sums, averages, and percentage calculations.",
+  "description": "Performs verified arithmetic operations on numbers. Returns deterministic results from code execution, not LLM prediction.",
   "parameters": {
     "operation": {
       "type": "string",
-      "enum": ["sum", "average", "weighted_average", "percentage", "delta", "delta_percent"],
-      "required": true,
-      "description": "The mathematical operation to perform"
+      "enum": [
+        "sum",
+        "average",
+        "weighted_average",
+        "percentage",
+        "delta",
+        "delta_percent",
+        "ratio",
+        "rate_per_k"
+      ],
+      "required": true
     },
     "values": {
       "type": "array",
       "items": { "type": "number" },
-      "required": true,
-      "description": "Array of numeric values to operate on"
+      "required": false
     },
     "weights": {
       "type": "array",
       "items": { "type": "number" },
-      "required": false,
-      "description": "Array of weights for weighted_average operation (must match values length)"
+      "required": false
     },
     "numerator": {
       "type": "number",
-      "required": false,
-      "description": "Numerator for percentage operation"
+      "required": false
     },
     "denominator": {
       "type": "number",
-      "required": false,
-      "description": "Denominator for percentage operation"
+      "required": false
     },
     "current": {
       "type": "number",
-      "required": false,
-      "description": "Current value for delta calculations"
+      "required": false
     },
     "previous": {
       "type": "number",
-      "required": false,
-      "description": "Previous value for delta calculations"
+      "required": false
     },
     "decimals": {
       "type": "integer",
-      "default": 4,
-      "description": "Decimal precision for result"
+      "default": 4
     }
   }
 }
 ```
 
-### Supported Operations
+---
 
-| Operation | Input | Formula | Example |
-|-----------|-------|---------|---------|
-| `sum` | `values: [a,b,c,...]` | `sum(values)` | `[15654, 13203, 9404]` -> `38261` |
-| `average` | `values: [a,b,c,...]` | `sum(values) / count` | `[100, 200, 300]` -> `200` |
-| `weighted_average` | `values, weights` | `sum(v*w) / sum(w)` | `values: [150, 140], weights: [1000, 2000]` -> `143.33` |
-| `percentage` | `numerator, denominator` | `(num / denom) * 100` | `55255, 190223` -> `29.05` |
-| `delta` | `current, previous` | `current - previous` | `190223, 185000` -> `5223` |
-| `delta_percent` | `current, previous` | `((cur - prev) / prev) * 100` | `190223, 185000` -> `2.82%` |
+# Supported Operations
 
-### Response Schema
+| Operation          | Input                    | Formula            | Example                        |
+| ------------------ | ------------------------ | ------------------ | ------------------------------ |
+| `sum`              | `values[]`               | Σ values           | `[15654,13203,9404]` → `38261` |
+| `average`          | `values[]`               | Σ values / n       | `[100,200,300]` → `200`        |
+| `weighted_average` | `values[], weights[]`    | Σ(v×w)/Σw          | → `143.33`                     |
+| `percentage`       | `numerator, denominator` | (n/d)×100          | `29.05`                        |
+| `delta`            | `current, previous`      | current − previous | `5223`                         |
+| `delta_percent`    | `current, previous`      | ((c−p)/p)×100      | `2.82%`                        |
+| `ratio`            | `numerator, denominator` | n / d              | `15`                           |
+| `rate_per_k`       | `numerator, denominator` | (n/d)×1000         | `12.4`                         |
 
-**Success Response:**
+---
+
+# Response Schema
+
+## Success
+
 ```json
 {
   "success": true,
   "result": 83405.5358,
   "operation": "sum",
   "input_count": 7,
-  "equation": "15654.0143 + 13203.1859 + 9404.49 + 11278.0373 + 10851.528 + 13984.838 + 9029.4422 = 83405.5358",
+  "equation": "15654.0143 + 13203.1859 + ... = 83405.5358",
   "verified": true
 }
 ```
 
-**Error Response:**
+## Error
+
 ```json
 {
   "success": false,
-  "error": "weights array length (5) does not match values array length (7)",
-  "operation": "weighted_average",
+  "error": "division by zero",
+  "operation": "ratio",
   "verified": false
 }
 ```
 
-## Technical Requirements
+---
 
-### Functional Requirements
+# Functional Requirements
 
-1. **FR-1:** Support all six arithmetic operations (sum, average, weighted_average, percentage, delta, delta_percent)
-2. **FR-2:** Accept arrays of arbitrary length for sum/average operations
-3. **FR-3:** Validate input parameters before calculation (e.g., weights length matches values length)
-4. **FR-4:** Return human-readable equation string for audit trail
-5. **FR-5:** Support configurable decimal precision (default: 4)
-6. **FR-6:** Return verification flag indicating successful code execution
+1. Support all eight arithmetic operations
+2. Deterministic execution
+3. Validate inputs before execution
+4. Return human-readable equation string
+5. Support configurable decimal precision (default: 4)
+6. Return `verified: true` on successful execution
+7. Return `input_count` for array-based operations
 
-### Non-Functional Requirements
+---
 
-1. **NFR-1:** Deterministic - same inputs always produce same outputs
-2. **NFR-2:** Handle edge cases gracefully (empty arrays, division by zero, precision limits)
-3. **NFR-3:** Response time < 100ms for typical operations
-4. **NFR-4:** Compatible with Opal OCP SDK interface
+# Edge Cases Handled
 
-### Edge Cases to Handle
+| Case               | Behavior                               |
+| ------------------ | -------------------------------------- |
+| Empty values array | Error                                  |
+| Division by zero   | Error                                  |
+| Mismatched weights | Error                                  |
+| NaN / Infinity     | Error                                  |
+| Invalid operation  | Error                                  |
+| Large numbers      | Safe within JS number precision limits |
 
-| Case | Expected Behavior |
-|------|-------------------|
-| Empty values array | Return error: "values array cannot be empty" |
-| Division by zero | Return error: "division by zero" |
-| Mismatched weights/values length | Return error with lengths specified |
-| Non-numeric input | Return error: "invalid numeric value" |
-| Extremely large numbers | Use Python's arbitrary precision when needed |
-| NaN/Infinity in input | Return error: "invalid numeric value (NaN or Infinity)" |
+---
 
-## Implementation
+# Technology Stack
 
-### Technology Stack
+* **Runtime:** Node.js
+* **Language:** TypeScript
+* **Framework:** Next.js API Route
+* **Execution:** Deterministic in-process calculation
 
-- **Language:** Python 3.9+
-- **SDK:** `optimizely_opal_opal_tools_sdk` (OCP SDK)
-- **Dependencies:** Standard library only (no numpy required for basic arithmetic)
+---
 
-### Project Structure
+# Integration with Opal Agent
+
+Replace LLM arithmetic with:
 
 ```
-opal-calculator-tool/
-├── README.md
-├── requirements.txt
-├── setup.py
-├── src/
-│   └── calculator/
-│       ├── __init__.py
-│       ├── tool.py          # Main tool implementation
-│       ├── operations.py    # Arithmetic operations
-│       └── validation.py    # Input validation
-└── tests/
-    ├── __init__.py
-    ├── test_operations.py
-    └── test_tool.py
-```
-
-### Integration with Opal Agent
-
-After deployment, agents must:
-
-1. Add `calculator` to `enabled_tools`:
-```json
-"enabled_tools": [
-  "read_file_content",
-  "write_content_to_file",
-  "calculator"
-]
-```
-
-2. Replace calculation steps in prompts:
-```
-# Old (fails):
-A_focus_sessions = sum_list(trace_A_focus_sessions)
-
-# New (deterministic):
 CALL TOOL: calculator
 - operation: "sum"
-- values: trace_A_focus_sessions
+- values: trace_array
 - decimals: 0
--> result
-
-A_focus_sessions = result.result
-If !result.verified: HARD_ERROR("Calculator verification failed")
 ```
 
-3. Remove manual validation gates (calculator's `verified: true` is sufficient)
+Then use:
 
-## Expected Outcomes
+```
+result.result
+```
 
-| Metric | Current | With Calculator |
-|--------|---------|-----------------|
-| Sessions sum accuracy | 3% error | Exact |
-| Revenue sum accuracy | 7% error | Exact |
-| Validation effectiveness | Fails silently | Deterministic |
-| Prompt complexity | 500+ lines | ~200 lines |
-| Trust in output | Manual verification | Safe for downstream |
+If:
 
-## Development Phases
+```
+!result.verified
+```
 
-### Phase 1: Core Implementation
-- [ ] Set up project structure with OCP SDK
-- [ ] Implement six arithmetic operations
-- [ ] Add input validation
-- [ ] Implement response formatting with equation strings
+→ HARD_ERROR
 
-### Phase 2: Testing
-- [ ] Unit tests for all operations
-- [ ] Edge case testing
-- [ ] Integration tests with mock Opal requests
+---
 
-### Phase 3: Deployment
-- [ ] Deploy to Opal instance
-- [ ] Test with UNICEF's actual GA4 data
-- [ ] Document usage for agent builders
+# Expected Outcomes
 
-### Phase 4: Agent Integration
-- [ ] Update Aggregator agent to use calculator
-- [ ] Remove redundant validation gates
-- [ ] Verify end-to-end accuracy
+| Metric                 | Before              | After                          |
+| ---------------------- | ------------------- | ------------------------------ |
+| Aggregation accuracy   | 3–12% drift         | Exact                          |
+| Validation reliability | Fails silently      | Deterministic                  |
+| Prompt complexity      | High                | Reduced                        |
+| Trust level            | Manual verification | Safe for downstream automation |
 
-## Related Documents
+---
 
-| Document | Purpose |
-|----------|---------|
-| Calculator-Tool-Solution-Design.pdf | Original solution design with error analysis |
-| optimizely_opal_opal_tools_sdk | OCP SDK for building custom tools |
+# Deployment
 
-## Authors
+```
+npm install
+npm run dev
+```
 
-- Josh (Engineering)
-- Alex Wald (Product)
+Production:
 
-## License
+```
+npm run build
+npm start
+```
 
-Internal - Optimizely
+---
+
+# Authors
+
+Josh Holt (Engineering)
+Alex Wald (Product)
+Khan Anik Rahman (Onboarding)
+
+---
+
+# License
+
+Internal – Optimizely
+
+---
+
+If you'd like, I can also provide:
+
+* A tighter enterprise version
+* A version formatted for internal Confluence
+* Or a trimmed public open-source version

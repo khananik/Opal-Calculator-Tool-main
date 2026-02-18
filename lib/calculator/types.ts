@@ -5,6 +5,8 @@ export type Operation =
   | 'percentage'
   | 'delta'
   | 'delta_percent'
+  | 'ratio'
+  | 'rate_per_k'
 
 export interface CalculatorRequest {
   operation: Operation

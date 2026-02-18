@@ -127,3 +127,36 @@ export function deltaPercent(current: number, previous: number, decimals: number
     equation,
   }
 }
+
+/**
+ * Calculate Ratio
+ */
+
+export function ratio(
+  a: number,
+  b: number,
+  decimals: number
+): OperationResult {
+  const result = round(a / b, decimals)
+  return {
+    result,
+    equation: `${a} / ${b} = ${result}`,
+  }
+}
+
+/**
+ * Calculate Rate Per K
+ */
+
+export function ratePerK(
+  a: number,
+  b: number,
+  decimals: number
+): OperationResult {
+  const result = round((a / b) * 1000, decimals)
+  return {
+    result,
+    equation: `(${a} / ${b}) × 1000 = ${result}`,
+  }
+}
+

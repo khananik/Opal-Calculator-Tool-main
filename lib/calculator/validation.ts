@@ -12,6 +12,8 @@ const VALID_OPERATIONS: Operation[] = [
   'percentage',
   'delta',
   'delta_percent',
+  'ratio',
+  'rate_per_k'
 ]
 
 /**
@@ -113,6 +115,20 @@ export function validateRequest(request: CalculatorRequest): ValidationResult {
       }
       if (!isValidNumber(previous)) {
         return { valid: false, error: 'previous is required and must be a valid number' }
+      }
+      break
+    }
+
+    case 'ratio':
+    case 'rate_per_k': {
+      if (!isValidNumber(numerator)) {
+        return { valid: false, error: 'numerator is required and must be a valid number' }
+      }
+      if (!isValidNumber(denominator)) {
+        return { valid: false, error: 'denominator is required and must be a valid number' }
+      }
+      if (denominator === 0) {
+        return { valid: false, error: 'division by zero' }
       }
       break
     }
